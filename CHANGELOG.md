@@ -9,6 +9,8 @@ para a versao nova, com a data, e a tag da versao dispara a publicacao.
 
 ## Nao publicado
 
+## 0.8.0 - 2026-11-30
+
 - Webhooks novos do motor de credito: `credit_desk_case.released` (o caso pego voltou para a fila), `credit_policy.experiment_resumed` (o teste parado voltou a rodar) e `credit_notification.triggered` (uma regra de aviso disparou), com o objeto `CreditNotificationWebhookData`.
 - O `data` dos webhooks do motor de credito agora e tipado por objeto (`CreditDeskCaseWebhookData`,
   `CreditReviewWebhookData`, `CreditPolicyChangeWebhookData`, `CreditPolicyExperimentWebhookData`): ramifique por
