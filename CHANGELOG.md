@@ -9,6 +9,11 @@ para a versao nova, com a data, e a tag da versao dispara a publicacao.
 
 ## Nao publicado
 
+## 0.9.0 - 2026-11-30
+
+- `client.api_keys.revoke_self(confirm="revoke_this_key")` (`POST /api-keys/self/revoke`): a chave
+  secreta revoga a si mesma, com confirmacao explicita. Repetir e seguro.
+
 ## 0.8.1 - 2026-11-30
 
 - Atualizacao do pacote, sem mudanca na API publica.

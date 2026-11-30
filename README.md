@@ -299,6 +299,16 @@ erro se algum sobreviver.
   `esignature.cancel_request`: SO 429.
 - 409/422 nunca. `max_retries=2`.
 
+## Chave vazada: a chave se revoga
+
+Encontrou uma chave em publico e nao tem o painel? A propria chave se revoga, na hora e para sempre, e os owners e
+admins da conta recebem um e-mail. Chave desconhecida ou ja revogada recebe a mesma resposta.
+
+```python
+client = Unifokal(api_key=os.environ["LEAKED_KEY"])
+client.api_keys.revoke_self(confirm="revoke_this_key")  # {"revoked": True}
+```
+
 ## Erros
 
 `ApiError(status, code, message, request_id)` com subclasse pelo status (`ValidationError`,

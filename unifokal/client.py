@@ -14,7 +14,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from urllib.parse import quote
-from typing import Any, Callable, Iterator, Optional, Sequence, Union
+from typing import Any, Callable, Iterator, Optional, Sequence, Union, Literal
 
 import httpx
 
@@ -42,6 +42,7 @@ from .types import (
     CreditScorePerformance,
     CreditPortfolioDecision,
     CreditPortfolioDecisionList,
+    ApiKeySelfRevocation,
     CreditAuditPackage,
     CreditDeskCase,
     CreditDeskCaseDetail,
@@ -185,6 +186,8 @@ class Unifokal:
         self.credit_portfolio_decisions = _CreditPortfolioDecisions(self)
         #: A mesa de credito pela chave: a fila, o caso e a decisao humana dentro da alcada da chave.
         self.credit_desk = _CreditDesk(self)
+        #: A chave secreta deste cliente: ela pode revogar a si mesma.
+        self.api_keys = _ApiKeys(self)
         #: O login dos seus usuarios: troca do codigo, renovacao, revogacao, M2M e a gestao de usuarios.
         self.auth = _Auth(self)
         #: A autorizacao fina (FGA).
@@ -914,6 +917,18 @@ class _CreditDesk:
             body=body,
             idempotency_key=idempotency_key if idempotency_key is not None else str(uuid.uuid4()),
         )
+
+
+class _ApiKeys:
+    def __init__(self, client: Unifokal) -> None:
+        self._client = client
+
+    def revoke_self(self, *, confirm: Literal["revoke_this_key"]) -> ApiKeySelfRevocation:
+        """POST /api-keys/self/revoke: revoga, na hora e para sempre, a chave secreta deste cliente. Para quem encontrou
+        uma chave vazada e nao tem o painel. Os owners e admins da conta recebem um e-mail. A confirmacao e obrigatoria.
+        Repetir e seguro: chave desconhecida ou ja revogada recebe a mesma resposta."""
+        method, path, _security, _idem = API_ROUTES["self_revoke_api_key"]
+        return self._client._request(method, path, body={"confirm": confirm})
 
 
 class _CreditPortfolioDecisions:

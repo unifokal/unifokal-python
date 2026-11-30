@@ -57,6 +57,8 @@ API_ROUTES: dict[str, tuple[str, str, str, bool]] = {
     "list_credit_desk_cases": ("GET", "/credit-desk/cases", "secret", False),
     "get_credit_desk_case": ("GET", "/credit-desk/cases/{id}", "secret", False),
     "decide_credit_desk_case": ("POST", "/credit-desk/cases/{id}/decide", "secret", True),
+    # a chave apresentada se revoga. Idempotente por natureza, sem header.
+    "self_revoke_api_key": ("POST", "/api-keys/self/revoke", "secret", False),
     "list_credit_portfolio_decisions": ("GET", "/credit-portfolio-decisions", "secret", False),
     "get_credit_portfolio_decision": ("GET", "/credit-portfolio-decisions/{id}", "secret", False),
     # A medida do Score UNIFOKAL na sua carteira e o ultimo PSI do score.

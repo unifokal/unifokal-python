@@ -2966,6 +2966,12 @@ class CreditPortfolioDecision(TypedDict):
     created_at: str
 
 
+class ApiKeySelfRevocation(TypedDict):
+    """POST /api-keys/self/revoke: a chave apresentada nao vale mais (igual para desconhecida ou ja revogada)."""
+
+    revoked: Literal[True]
+
+
 class CreditPortfolioDecisionList(TypedDict):
     data: list[CreditPortfolioDecision]
     next_cursor: Union[str, None]
@@ -3850,6 +3856,7 @@ SCHEMA_CLASSES: dict[str, type] = {
     "CreditAnalysis": CreditAnalysis,
     "CreditScorePerformance": CreditScorePerformance,
     "CreditPortfolioDecision": CreditPortfolioDecision,
+    "ApiKeySelfRevocation": ApiKeySelfRevocation,
     "CreditPortfolioDecisionList": CreditPortfolioDecisionList,
     "CreditDeskCase": CreditDeskCase,
     "CreditDeskCaseList": CreditDeskCaseList,
