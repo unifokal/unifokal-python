@@ -1,0 +1,70 @@
+[build-system]
+# Hatchling 1.27 ou mais: le `license` como expressao SPDX e `license-files` (PEP 639).
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "unifokal"
+version = "0.7.0"
+description = "SDK oficial da UNIFOKAL para Python: cria sessao e link hospedado de verificacao, lista e reenvia webhooks, le capabilities e confere a assinatura dos webhooks."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+# Cada versao declarada roda a suite verde na matriz python:3.11 a 3.15-slim antes de toda publicacao.
+# O 3.10 saiu em 2026-10-01 (fim de vida, devguide.python.org/versions).
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.27.0"]
+keywords = ["unifokal", "kyc", "kyb", "verificacao de identidade", "webhook", "sdk"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://docs.unifokal.com"
+Repository = "https://github.com/idsaas-com-br/unifokal-python"
+Issues = "https://github.com/idsaas-com-br/unifokal-python/issues"
+Changelog = "https://github.com/idsaas-com-br/unifokal-python/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+# Abertura da carga de webhook CIFRADA (unifokal.webhook_crypto). Opcional porque a stdlib nao tem
+# X25519 nem AES e o nucleo do SDK continua httpx-only: pip install "unifokal[crypto]".
+crypto = ["cryptography>=50.0.0"]
+# O HPKE NATIVO da PyCA (47.0.0+) entra SO como oraculo de teste: sela com implementacao
+# independente, o SDK abre. Runtime exige 42 e nao 47 porque exigir 47 de um cliente em producao
+# e exigir demais (X25519 e AESGCM existem desde a 2.0).
+dev = ["pytest>=8", "pytest-cov>=5", "cryptography>=50.0.0"]
+
+# O que vai para o PyPI e so o pacote, o README e a licenca: os testes leem arquivos do repositorio
+# de desenvolvimento e nao servem a quem instala.
+[tool.hatch.build.targets.sdist]
+include = ["unifokal", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["unifokal"]
+
+[tool.pytest.ini_options]
+addopts = "--cov=unifokal --cov-fail-under=95"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+# Mesmo portao do cv-service (.ruff.toml de la): SO familia que indica DEFEITO, nao estilo.
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E701", "E702", "E741"]
