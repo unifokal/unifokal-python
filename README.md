@@ -31,6 +31,8 @@ pip install unifokal
 pip install "unifokal[crypto]"   # so se for abrir webhook cifrado
 ```
 
+Documentação da API: https://docs.unifokal.com
+
 Cada versao sai de um workflow do GitHub Actions com Trusted Publishing, sem token de longa vida, e o
 PyPI guarda o atestado que liga o arquivo publicado ao commit e ao workflow de origem.
 
