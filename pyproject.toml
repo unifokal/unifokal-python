@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "unifokal"
-version = "0.9.0"
+version = "0.9.1"
 description = "SDK oficial da UNIFOKAL para Python: cria sessao e link hospedado de verificacao, lista e reenvia webhooks, le capabilities e confere a assinatura dos webhooks."
 readme = "README.md"
 license = "Apache-2.0"
@@ -30,9 +30,9 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://docs.unifokal.com"
-Repository = "https://github.com/idsaas-com-br/unifokal-python"
-Issues = "https://github.com/idsaas-com-br/unifokal-python/issues"
-Changelog = "https://github.com/idsaas-com-br/unifokal-python/blob/main/CHANGELOG.md"
+Repository = "https://github.com/unifokal/unifokal-python"
+Issues = "https://github.com/unifokal/unifokal-python/issues"
+Changelog = "https://github.com/unifokal/unifokal-python/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 # Abertura da carga de webhook CIFRADA (unifokal.webhook_crypto). Opcional porque a stdlib nao tem

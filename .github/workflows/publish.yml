@@ -18,7 +18,7 @@ env:
 
 jobs:
   pypi-build:
-    if: github.repository == 'idsaas-com-br/unifokal-python' && startsWith(github.ref, 'refs/tags/v')
+    if: github.repository == 'unifokal/unifokal-python' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
       contents: read
