@@ -45,6 +45,8 @@ UndeliveredEventType = Literal[
     "credit_policy_rolled_back", "credit_policy_experiment_started", "credit_policy_experiment_paused",
     "credit_policy_experiment_ended", "credit_desk_case_released", "credit_policy_experiment_resumed",
     "credit_notification_triggered",
+    # os fatos de uma conexao de Open Finance.
+    "open_finance_completed", "open_finance_failed", "open_finance_declined", "open_finance_revoked",
     # O fechamento de um caso de fraude (a chave e o resource_id <fcs_id>:fraud_case_closed:<sequencia>).
     "fraud_case_closed",
     # O estado da comunicacao ao Coaf transmitida pela UNIFOKAL (a chave e o resource_id <pldf_id>:r<rodada>:<estado>).
@@ -1390,6 +1392,12 @@ CreditReasonCode = Literal[
     "inquiries_recent_high",
     "stopped_check",
     "bureau_recommendation_negative",
+    "open_finance_loans_past_due",
+    "open_finance_overdraft",
+    "open_finance_commitment_high",
+    "open_finance_cash_flow",
+    "open_finance_holder_mismatch",
+    "open_finance_not_shared",
     "sanctions_listed",
     "politically_exposed_review",
     "bureau_suggested_limit_below_request",
@@ -1401,14 +1409,15 @@ CreditReasonCode = Literal[
     "term_above_policy",
     "limit_above_policy",
 ]
-CreditIncomeBasisSource = Literal["declared", "presumed", "documented"]
+# open_finance (item 176): a renda regular das contas conectadas pelo Open Finance, com a titularidade conferida.
+CreditIncomeBasisSource = Literal["declared", "presumed", "documented", "open_finance"]
 # skipped: o plano de fontes da politica nao consultou a fonte.
 CreditSourceStatus = Literal["delivered", "not_found", "unavailable", "blocked", "declined", "skipped"]
 CreditSourceOrigin = Literal[
     # client_provided: o servidor do proprio cliente.
     # court, state_tax, labor_court, public_registry: o tribunal, a fazenda estadual, a Justica do Trabalho, a lista publica.
     "bureau", "central_bank", "notary", "federal_debt", "cadin", "own_base", "account_holder_upload", "client_provided",
-    "court", "state_tax", "labor_court", "public_registry",
+    "court", "state_tax", "labor_court", "public_registry", "account_holder_consent",
 ]
 
 
@@ -2077,6 +2086,13 @@ class EsignatureQualifiedCheckData(TypedDict):
     esignature_qualified: Union[EsignatureQualifiedCheckRequest, None]
 
 
+class OpenFinanceCheckData(TypedDict):
+    """Bloco data do check open_finance: sempre None. O passo do titular acontece DEPOIS da decisao aprovada; a
+    conexao, o indicador e o desfecho saem por GET /v1/open-finance/connections/{id} e pelos eventos open_finance.*."""
+
+    open_finance: None
+
+
 class EsignatureDocumentUpload(TypedDict):
     """A politica de upload: POST multipart/form-data para url com TODOS os fields (na ordem) e por ultimo o arquivo no
     campo file, com Content-Type application/pdf. esignature.upload_document faz isso por voce."""
@@ -2310,11 +2326,17 @@ CreditEngineWebhookEventType = Literal[
     "credit_policy.experiment_resumed",
     "credit_policy.experiment_ended",
     "credit_notification.triggered",
+    # os fatos de uma conexao de Open Finance (os indicadores so por GET /open-finance/connections/{id}).
+    "open_finance.completed",
+    "open_finance.failed",
+    "open_finance.declined",
+    "open_finance.revoked",
 ]
 
 #: O objeto de data de um fato do motor.
 CreditEngineWebhookObject = Literal[
-    "credit_desk_case", "credit_review", "credit_policy_change", "credit_policy_experiment", "credit_notification"
+    "credit_desk_case", "credit_review", "credit_policy_change", "credit_policy_experiment", "credit_notification",
+    "open_finance_connection",
 ]
 
 
@@ -2424,12 +2446,31 @@ class CreditNotificationWebhookData(TypedDict):
 
 
 #: O objeto de data de um fato do motor; ramifique por data["object"].
+class OpenFinanceConnectionWebhookData(TypedDict):
+    """data de open_finance.*: a conexao no fato (estado, motivo, titularidade). holder_mismatch = conta de outra pessoa
+    (sinal de fraude, cobrado). Os indicadores so por GET /open-finance/connections/{id}."""
+
+    object: Literal["open_finance_connection"]
+    id: str
+    status: str
+    failure_reason: Union[str, None]
+    holder_match: Union[Literal["match", "mismatch", "unavailable"], None]
+    mode: Literal["single_read", "monitoring"]
+    verification_id: Union[str, None]
+    flow_id: Union[str, None]
+    external_reference: Union[str, None]
+    subject_type: Literal["person", "company"]
+    completed_at: Union[str, None]
+    occurred_at: str
+
+
 CreditEngineWebhookData = Union[
     CreditDeskCaseWebhookData,
     CreditReviewWebhookData,
     CreditPolicyChangeWebhookData,
     CreditPolicyExperimentWebhookData,
     CreditNotificationWebhookData,
+    OpenFinanceConnectionWebhookData,
 ]
 
 
@@ -3795,6 +3836,66 @@ class FgaModelResponse(TypedDict):
     model_id: str
 
 
+# ── Open Finance (item 176): a porta de API. O documento so mascarado e os INDICADORES calculados (centavos, medias
+# mensais salvo quando o nome diz outra coisa; None = nao lido, nunca zero). Nunca o extrato nem o agregador.
+OpenFinanceConnectionStatus = Literal["awaiting_holder", "connecting", "processing", "completed", "declined", "failed", "expired", "revoked"]
+#: holder_mismatch: a conta e de outra pessoa (sinal de fraude; a leitura e cobrada). Os demais sao erro, nada cobrado.
+OpenFinanceFailureReason = Literal[
+    "consent_not_granted", "consent_revoked", "institution_unavailable", "login_error", "provider_unavailable", "holder_mismatch", "no_data",
+]
+
+
+class _OpenFinanceConnectionFields(TypedDict):
+    """Os campos sempre presentes do objeto open_finance_connection."""
+
+    object: Literal["open_finance_connection"]
+    id: str
+    status: OpenFinanceConnectionStatus
+    failure_reason: Union[OpenFinanceFailureReason, None]
+    mode: Literal["single_read", "monitoring"]
+    subject_type: Literal["person", "company"]
+    document_mask: Union[str, None]
+    verification_id: Union[str, None]
+    external_reference: Union[str, None]
+    holder_match: Union[Literal["match", "mismatch", "unavailable"], None]
+    indicators: Union[Dict[str, Any], None]
+    coverage: Union[Dict[str, Any], None]
+    price_cents: Union[int, None]
+    charged: bool
+    revoked: bool
+    livemode: bool
+    expires_at: str
+    created_at: str
+    completed_at: Union[str, None]
+    raw_purge_at: Union[str, None]
+
+
+class OpenFinanceConnection(_OpenFinanceConnectionFields, total=False):
+    """O objeto open_finance_connection. `connect_url` so vem na criacao (o link para mandar ao titular, 24 horas)."""
+
+    connect_url: str
+
+
+class CreateOpenFinanceConnectionRequest(TypedDict, total=False):
+    """O corpo de POST /open-finance/connections: verification_id (aprovada) ou document."""
+
+    subject_type: Literal["person", "company"]
+    document: str
+    representative_document: str
+    verification_id: str
+    flow_id: str
+    mode: Literal["single_read", "monitoring"]
+    external_reference: str
+
+
+class OpenFinanceConnectionList(TypedDict):
+    """Uma pagina de conexoes, da mais nova para a mais antiga. Pagine com starting_after = o ultimo id."""
+
+    object: Literal["list"]
+    data: List[OpenFinanceConnection]
+    has_more: bool
+
+
 SCHEMA_CLASSES: dict[str, type] = {
     "AuthRefreshResponse": AuthRefreshResponse,
     "AuthRevokeRequest": AuthRevokeRequest,
@@ -3893,6 +3994,10 @@ SCHEMA_CLASSES: dict[str, type] = {
     "CreditPolicyChangeWebhookData": CreditPolicyChangeWebhookData,
     "CreditPolicyExperimentWebhookData": CreditPolicyExperimentWebhookData,
     "CreditNotificationWebhookData": CreditNotificationWebhookData,
+    # o Open Finance (a porta de API e o dado do fato).
+    "OpenFinanceConnectionWebhookData": OpenFinanceConnectionWebhookData,
+    "OpenFinanceConnection": OpenFinanceConnection,
+    "OpenFinanceConnectionList": OpenFinanceConnectionList,
     # O Bloqueio de IP suspeito (item 134).
     "IpBlock": IpBlock,
     "IpBlockWebhookEnvelope": IpBlockWebhookEnvelope,
@@ -3932,6 +4037,7 @@ SCHEMA_CLASSES: dict[str, type] = {
     "ClientCreditSourceCheckData": ClientCreditSourceCheckData,
     "FaceTokenCheckData": FaceTokenCheckData,
     "EsignatureQualifiedCheckData": EsignatureQualifiedCheckData,
+    "OpenFinanceCheckData": OpenFinanceCheckData,
     "PasskeyWebhookData": PasskeyWebhookData,
     "PasskeyWebhookEnvelope": PasskeyWebhookEnvelope,
     "ActRejectedWebhookData": ActRejectedWebhookData,

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "unifokal"
-version = "0.9.1"
+version = "0.9.2"
 description = "SDK oficial da UNIFOKAL para Python: cria sessao e link hospedado de verificacao, lista e reenvia webhooks, le capabilities e confere a assinatura dos webhooks."
 readme = "README.md"
 license = "Apache-2.0"

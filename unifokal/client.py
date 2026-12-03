@@ -37,6 +37,9 @@ from .types import (
     BankAccountCheck,
     BankAccountCheckCreated,
     CreateBankAccountCheckRequest,
+    CreateOpenFinanceConnectionRequest,
+    OpenFinanceConnection,
+    OpenFinanceConnectionList,
     CreateCreditAnalysisRequest,
     CreditAnalysis,
     CreditScorePerformance,
@@ -174,6 +177,8 @@ class Unifokal:
         self.pix_ownership_checks = _PixOwnershipChecks(self)
         #: A validacao de conta de destino antes de um pagamento (Pix de um centavo para a conta do beneficiario).
         self.bank_account_checks = _BankAccountChecks(self)
+        #: Open Finance: o pedido de conexao do banco ao titular, a lista, a leitura com os indicadores e a revogacao.
+        self.open_finance = _OpenFinance(self)
         #: As contas de destino do pagamento por biometria: o cadastro pela API e o extrato de cada conta.
         self.pix_destinations = _PixDestinations(self)
         #: A assinatura qualificada ICP-Brasil: o PDF, o pedido, o PDF assinado e a conferencia.
@@ -477,6 +482,46 @@ class _BankAccountChecks:
             raise TypeError("bank account check id must be the bac_ id of the check")
         method, template, _security, _idem = API_ROUTES["get_bank_account_check"]
         return self._client._request(method, template.replace("{id}", quote(check_id, safe="")))
+
+
+def _open_finance_path(template: str, connection_id: str) -> str:
+    if not isinstance(connection_id, str) or connection_id in ("", ".", ".."):
+        raise TypeError("open finance connection id must be the ofc_ id of the connection")
+    return template.replace("{id}", quote(connection_id, safe=""))
+
+
+class _OpenFinance:
+    def __init__(self, client: Unifokal) -> None:
+        self._client = client
+
+    def create_connection(self, params: CreateOpenFinanceConnectionRequest) -> OpenFinanceConnection:
+        """POST /open-finance/connections: cria a conexao esperando o titular e devolve `connect_url` (a pagina onde ele
+        escolhe o banco e autoriza no proprio banco, 24 horas). Com `verification_id` a verificacao tem de estar
+        aprovada. O resultado chega pelos fatos `open_finance.*` e por `get_connection`."""
+        method, path, _security, _idem = API_ROUTES["create_open_finance_connection"]
+        return self._client._request(method, path, body=params)
+
+    def list_connections(
+        self,
+        limit: Optional[int] = None,
+        starting_after: Optional[str] = None,
+        status: Optional[str] = None,
+        verification_id: Optional[str] = None,
+    ) -> OpenFinanceConnectionList:
+        """GET /open-finance/connections: uma pagina, da mais nova para a mais antiga."""
+        method, path, _security, _idem = API_ROUTES["list_open_finance_connections"]
+        query = {k: v for k, v in (("limit", limit), ("starting_after", starting_after), ("status", status), ("verification_id", verification_id)) if v is not None}
+        return self._client._request(method, path, query=query)
+
+    def get_connection(self, connection_id: str) -> OpenFinanceConnection:
+        """GET /open-finance/connections/{id}: o estado, a titularidade e os indicadores calculados."""
+        method, template, _security, _idem = API_ROUTES["get_open_finance_connection"]
+        return self._client._request(method, _open_finance_path(template, connection_id))
+
+    def revoke_connection(self, connection_id: str) -> OpenFinanceConnection:
+        """DELETE /open-finance/connections/{id}: cancela antes do titular conectar, ou encerra o monitoramento."""
+        method, template, _security, _idem = API_ROUTES["revoke_open_finance_connection"]
+        return self._client._request(method, _open_finance_path(template, connection_id))
 
 
 def _destination_path(template: str, destination_id: str) -> str:

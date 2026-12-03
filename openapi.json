@@ -9813,6 +9813,805 @@
         }
       }
     },
+    "/open-finance/connections": {
+      "post": {
+        "operationId": "createOpenFinanceConnection",
+        "summary": "Pede ao titular a conexão do banco pelo Open Finance e devolve o link da página de consentimento",
+        "description": "Cria a conexão esperando o titular e devolve connect_url, a página onde ele escolhe o banco e autoriza no próprio banco (vale 24 horas). Com verification_id, a verificação tem de estar aprovada e o documento sai dela; sem ela, mande document. mode monitoring mantém o consentimento e lê de novo todo mês. O preço é o custo do consentimento na faixa do mês + R$ 1,00, cobrado só quando a leitura acontece. O resultado chega pelos fatos open_finance.* e por GET /v1/open-finance/connections/{id}. Use a chave secreta do ambiente.",
+        "security": [
+          {
+            "secretKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject_type": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "company"
+                    ]
+                  },
+                  "document": {
+                    "type": "string",
+                    "maxLength": 32,
+                    "description": "Espaços nas pontas são removidos antes da validação."
+                  },
+                  "representative_document": {
+                    "type": "string",
+                    "maxLength": 32,
+                    "description": "Espaços nas pontas são removidos antes da validação."
+                  },
+                  "verification_id": {
+                    "type": "string",
+                    "pattern": "^ver_[0-9A-Za-z]{1,64}$"
+                  },
+                  "flow_id": {
+                    "type": "string",
+                    "pattern": "^flow_[0-9A-Za-z_]{1,80}$"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "single_read",
+                      "monitoring"
+                    ]
+                  },
+                  "external_reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Espaços nas pontas são removidos antes da validação."
+                  }
+                },
+                "required": [
+                  "subject_type"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "document"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "verification_id"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A conexão, com connect_url.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenFinanceConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Códigos estáveis: invalid_json, validation_error, invalid_document, invalid_representative_document, subject_type_mismatch. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "invalid_json",
+                            "validation_error",
+                            "invalid_document",
+                            "invalid_representative_document",
+                            "subject_type_mismatch"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Códigos estáveis: invalid_api_key. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "invalid_api_key"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Códigos estáveis: insufficient_credit. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "insufficient_credit"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Códigos estáveis: onboarding_required, credential_type_not_allowed, organization_suspended, test_key_used_in_production, ip_not_allowed. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "onboarding_required",
+                            "credential_type_not_allowed",
+                            "organization_suspended",
+                            "test_key_used_in_production",
+                            "ip_not_allowed"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Códigos estáveis: verification_not_found. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "verification_not_found"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Códigos estáveis: verification_not_approved, verification_erased. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "verification_not_approved",
+                            "verification_erased"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Códigos estáveis: payload_too_large. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "payload_too_large"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Códigos estáveis: verified_document_missing, document_mismatch. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "verified_document_missing",
+                            "document_mismatch"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Códigos estáveis: rate_limited. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listOpenFinanceConnections",
+        "summary": "Lista as conexões de Open Finance, da mais nova para a mais antiga",
+        "description": "Página por cursor (starting_after = o id da última conexão da página anterior), da mais nova para a mais antiga. Use a chave secreta do ambiente.",
+        "security": [
+          {
+            "secretKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^ofc_[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "awaiting_holder",
+                "connecting",
+                "processing",
+                "completed",
+                "declined",
+                "failed",
+                "expired",
+                "revoked"
+              ]
+            }
+          },
+          {
+            "name": "verification_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^ver_[0-9A-Za-z]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A página.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenFinanceConnectionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Códigos estáveis: validation_error, invalid_cursor. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "validation_error",
+                            "invalid_cursor"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Códigos estáveis: invalid_api_key. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "invalid_api_key"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Códigos estáveis: credential_type_not_allowed, organization_suspended, test_key_used_in_production, ip_not_allowed. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "credential_type_not_allowed",
+                            "organization_suspended",
+                            "test_key_used_in_production",
+                            "ip_not_allowed"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Códigos estáveis: rate_limited. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/open-finance/connections/{id}": {
+      "get": {
+        "operationId": "getOpenFinanceConnection",
+        "summary": "Lê a conexão de Open Finance com os indicadores calculados",
+        "description": "O estado, a titularidade e os indicadores calculados. Nunca o extrato, uma transação nem o documento inteiro. Use a chave secreta do ambiente.",
+        "security": [
+          {
+            "secretKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^ofc_[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A conexão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenFinanceConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Códigos estáveis: validation_error. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "validation_error"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Códigos estáveis: invalid_api_key. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "invalid_api_key"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Códigos estáveis: credential_type_not_allowed, organization_suspended, test_key_used_in_production, ip_not_allowed. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "credential_type_not_allowed",
+                            "organization_suspended",
+                            "test_key_used_in_production",
+                            "ip_not_allowed"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Códigos estáveis: open_finance_connection_not_found. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "open_finance_connection_not_found"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Códigos estáveis: rate_limited. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "revokeOpenFinanceConnection",
+        "summary": "Cancela a conexão antes do titular conectar, ou encerra o monitoramento mensal",
+        "description": "Antes do titular conectar, cancela (nada é cobrado). Com o monitoramento ativo, encerra o consentimento no banco e para as leituras mensais. Use a chave secreta do ambiente.",
+        "security": [
+          {
+            "secretKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^ofc_[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A conexão revogada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenFinanceConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Códigos estáveis: validation_error. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "validation_error"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Códigos estáveis: invalid_api_key. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "invalid_api_key"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Códigos estáveis: credential_type_not_allowed, organization_suspended, test_key_used_in_production, ip_not_allowed. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "credential_type_not_allowed",
+                            "organization_suspended",
+                            "test_key_used_in_production",
+                            "ip_not_allowed"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Códigos estáveis: open_finance_connection_not_found. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "open_finance_connection_not_found"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Códigos estáveis: open_finance_connection_busy. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "open_finance_connection_busy"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Códigos estáveis: rate_limited. Ramifique pelo campo error, nunca pela mensagem.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvelope"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/pix-destinations": {
       "get": {
         "operationId": "listPixDestinations",
@@ -14695,6 +15494,178 @@
             "schema": {
               "type": "string",
               "const": "credit_notification.triggered"
+            },
+            "description": "Tipo do evento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditEngineWebhookEnvelope"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmação de recebimento. Qualquer 2xx conta; processar depois, responder já."
+          }
+        }
+      }
+    },
+    "open_finance.completed": {
+      "post": {
+        "operationId": "receiveOpenFinanceCompletedWebhook",
+        "summary": "Open Finance lido",
+        "description": "Mesma assinatura (X-IDSAAS-Signature), mesmos headers e mesma escada de retentativas dos eventos de verificação; deduplique pelo id do evento. Chega no webhook do flow do fato. O titular conectou o banco, a leitura terminou e o indicador está pronto em GET /v1/open-finance/connections/{id}. Na leitura única o consentimento já foi revogado.",
+        "parameters": [
+          {
+            "name": "X-IDSAAS-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Assinatura HMAC (pode trazer mais de um v1 durante rotação de segredo)."
+          },
+          {
+            "name": "x-idsaas-event",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "open_finance.completed"
+            },
+            "description": "Tipo do evento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditEngineWebhookEnvelope"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmação de recebimento. Qualquer 2xx conta; processar depois, responder já."
+          }
+        }
+      }
+    },
+    "open_finance.failed": {
+      "post": {
+        "operationId": "receiveOpenFinanceFailedWebhook",
+        "summary": "Open Finance falhou",
+        "description": "Mesma assinatura (X-IDSAAS-Signature), mesmos headers e mesma escada de retentativas dos eventos de verificação; deduplique pelo id do evento. Chega no webhook do flow do fato. A conexão terminou sem indicador (data.failure_reason). holder_mismatch: a conta conectada é de outra pessoa, sinal de fraude; a leitura foi feita e é cobrada, e nada da outra pessoa é guardado. Os demais motivos são erro e nada é cobrado.",
+        "parameters": [
+          {
+            "name": "X-IDSAAS-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Assinatura HMAC (pode trazer mais de um v1 durante rotação de segredo)."
+          },
+          {
+            "name": "x-idsaas-event",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "open_finance.failed"
+            },
+            "description": "Tipo do evento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditEngineWebhookEnvelope"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmação de recebimento. Qualquer 2xx conta; processar depois, responder já."
+          }
+        }
+      }
+    },
+    "open_finance.declined": {
+      "post": {
+        "operationId": "receiveOpenFinanceDeclinedWebhook",
+        "summary": "Open Finance recusado",
+        "description": "Mesma assinatura (X-IDSAAS-Signature), mesmos headers e mesma escada de retentativas dos eventos de verificação; deduplique pelo id do evento. Chega no webhook do flow do fato. O titular escolheu não conectar o banco; nada foi cobrado e a decisão não muda.",
+        "parameters": [
+          {
+            "name": "X-IDSAAS-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Assinatura HMAC (pode trazer mais de um v1 durante rotação de segredo)."
+          },
+          {
+            "name": "x-idsaas-event",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "open_finance.declined"
+            },
+            "description": "Tipo do evento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditEngineWebhookEnvelope"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmação de recebimento. Qualquer 2xx conta; processar depois, responder já."
+          }
+        }
+      }
+    },
+    "open_finance.revoked": {
+      "post": {
+        "operationId": "receiveOpenFinanceRevokedWebhook",
+        "summary": "Open Finance revogado",
+        "description": "Mesma assinatura (X-IDSAAS-Signature), mesmos headers e mesma escada de retentativas dos eventos de verificação; deduplique pelo id do evento. Chega no webhook do flow do fato. O monitoramento contínuo foi desligado ou a conexão foi cancelada antes de conectar.",
+        "parameters": [
+          {
+            "name": "X-IDSAAS-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Assinatura HMAC (pode trazer mais de um v1 durante rotação de segredo)."
+          },
+          {
+            "name": "x-idsaas-event",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "open_finance.revoked"
             },
             "description": "Tipo do evento."
           }
@@ -21228,6 +22199,434 @@
           }
         }
       },
+      "OpenFinanceConnection": {
+        "type": "object",
+        "required": [
+          "object",
+          "id",
+          "status",
+          "failure_reason",
+          "mode",
+          "subject_type",
+          "document_mask",
+          "verification_id",
+          "external_reference",
+          "holder_match",
+          "indicators",
+          "coverage",
+          "price_cents",
+          "charged",
+          "revoked",
+          "livemode",
+          "expires_at",
+          "created_at",
+          "completed_at",
+          "raw_purge_at"
+        ],
+        "properties": {
+          "object": {
+            "type": "string",
+            "enum": [
+              "open_finance_connection"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^ofc_[0-9A-HJKMNP-TV-Z]{26}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting_holder",
+              "connecting",
+              "processing",
+              "completed",
+              "declined",
+              "failed",
+              "expired",
+              "revoked"
+            ],
+            "description": "awaiting_holder: o link foi gerado e o titular ainda não abriu. connecting: o titular está no banco. processing: a leitura está em curso. completed: lida (na leitura única o consentimento já foi revogado). declined: o titular recusou; nada é cobrado. failed: ver failure_reason. expired: o titular não conectou em 24 horas. revoked: você cancelou ou encerrou o monitoramento."
+          },
+          "failure_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "consent_not_granted",
+              "consent_revoked",
+              "institution_unavailable",
+              "login_error",
+              "provider_unavailable",
+              "holder_mismatch",
+              "no_data",
+              null
+            ],
+            "description": "holder_mismatch: a conta conectada é de OUTRA pessoa (sinal de fraude); a leitura foi feita e é cobrada, e nada da outra pessoa é guardado. Os demais motivos são erro (o banco ou o Open Finance não respondeu, o titular não autorizou no banco, o banco não devolveu dados) e nada é cobrado."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "single_read",
+              "monitoring"
+            ]
+          },
+          "subject_type": {
+            "type": "string",
+            "enum": [
+              "person",
+              "company"
+            ]
+          },
+          "document_mask": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "O documento do titular mascarado, nunca inteiro."
+          },
+          "verification_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holder_match": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "match",
+              "mismatch",
+              "unavailable",
+              null
+            ],
+            "description": "A identidade que o banco enviou contra o documento verificado."
+          },
+          "indicators": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Os indicadores calculados das contas que o titular conectou (o mínimo para a decisão de crédito). Valores em centavos, médias mensais salvo quando o nome diz outra coisa. null = o banco não entregou aquele produto, nunca zero. Nulo inteiro quando a conta não foi lida ou é de outra pessoa.",
+            "properties": {
+              "version": {
+                "type": "string",
+                "enum": [
+                  "of-indicators-v1"
+                ]
+              },
+              "subject_type": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "company"
+                ]
+              },
+              "coverage_months": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Meses de extrato lidos, até 12."
+              },
+              "income_regular_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Entradas recorrentes por mês (salário, benefício, pró-labore)."
+              },
+              "salary_detected": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "inflow_avg_m1_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Entradas no último mês."
+              },
+              "inflow_avg_m3_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Entradas médias em 3 meses (a receita de uma empresa)."
+              },
+              "inflow_avg_m12_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Entradas médias em 12 meses."
+              },
+              "inflow_volatility_bps": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Variação das entradas mensais (desvio sobre a média), em pontos-base."
+              },
+              "outflow_avg_m3_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Saídas médias em 3 meses."
+              },
+              "net_flow_avg_m3_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Fluxo de caixa médio em 3 meses, com sinal."
+              },
+              "balance_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Saldo atual, com sinal."
+              },
+              "balance_avg_m3_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Saldo médio de fim de dia em 90 dias, com sinal."
+              },
+              "balance_min_m3_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Menor saldo de fim de dia em 90 dias, com sinal."
+              },
+              "overdraft_used_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Cheque especial em uso."
+              },
+              "loans_active_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Empréstimos e financiamentos ativos."
+              },
+              "loans_outstanding_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Saldo devedor somado."
+              },
+              "loans_installment_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Parcela mensal estimada somada."
+              },
+              "loans_max_cet_bps": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Maior CET ao ano, em pontos-base."
+              },
+              "loans_past_due_installments": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Parcelas em atraso."
+              },
+              "card_limit_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Limite de cartão somado."
+              },
+              "card_used_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Limite de cartão em uso."
+              },
+              "card_utilization_bps": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Uso do limite do cartão, em pontos-base."
+              },
+              "card_last_bill_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Última fatura do cartão."
+              },
+              "card_min_payment_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Pagamento mínimo do cartão."
+              },
+              "investments_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Investimentos somados."
+              },
+              "income_commitment_bps": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "(parcelas + mínimo do cartão) sobre a renda regular (senão a entrada média de 3 meses), em pontos-base."
+              },
+              "liquidity_months_x100": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Só empresa: saldo sobre a saída média mensal, em centésimos de mês."
+              },
+              "payroll_monthly_cents": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Só empresa: saídas recorrentes de folha por mês."
+              },
+              "categories_m3": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "description": "Totais por categoria dos últimos 3 meses (as 8 maiores), em centavos. Nunca a descrição."
+              }
+            }
+          },
+          "coverage": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "O que foi lido de cada produto (read, partial, unavailable).",
+            "properties": {
+              "products": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": [
+                    "read",
+                    "partial",
+                    "unavailable"
+                  ]
+                }
+              },
+              "transactions_truncated": {
+                "type": "boolean"
+              },
+              "accounts": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "price_cents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "O preço cobrado desta leitura (o custo do consentimento na faixa do mês + R$ 1,00), só quando cobrada."
+          },
+          "charged": {
+            "type": "boolean"
+          },
+          "revoked": {
+            "type": "boolean",
+            "description": "O consentimento já foi encerrado no banco."
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "raw_purge_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Até quando o extrato reduzido fica guardado, cifrado (90 dias). Depois fica só o indicador."
+          },
+          "connect_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Só na criação: o link da página de consentimento para mandar ao titular (vale 24 horas)."
+          }
+        }
+      },
+      "OpenFinanceConnectionList": {
+        "type": "object",
+        "required": [
+          "object",
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "object": {
+            "type": "string",
+            "enum": [
+              "list"
+            ]
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenFinanceConnection"
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          }
+        }
+      },
       "CreditDeskCaseWebhookData": {
         "type": "object",
         "description": "O caso da mesa como estava no fato (credit_desk_case.*). Nunca a nota, o limite decidido nem quem da equipe agiu.",
@@ -21874,9 +23273,122 @@
           }
         }
       },
+      "OpenFinanceConnectionWebhookData": {
+        "type": "object",
+        "description": "A conexão de Open Finance no fato (open_finance.*): estado, motivo e titularidade. Os indicadores saem só por GET /v1/open-finance/connections/{id}.",
+        "required": [
+          "object",
+          "id",
+          "status",
+          "failure_reason",
+          "holder_match",
+          "mode",
+          "verification_id",
+          "flow_id",
+          "external_reference",
+          "subject_type",
+          "completed_at",
+          "occurred_at"
+        ],
+        "properties": {
+          "object": {
+            "type": "string",
+            "enum": [
+              "open_finance_connection"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "A conexão de Open Finance (ofc_)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "failed",
+              "declined",
+              "revoked"
+            ]
+          },
+          "failure_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "consent_not_granted",
+              "consent_revoked",
+              "institution_unavailable",
+              "login_error",
+              "provider_unavailable",
+              "holder_mismatch",
+              "no_data",
+              null
+            ]
+          },
+          "holder_match": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "match",
+              "mismatch",
+              "unavailable",
+              null
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "single_read",
+              "monitoring"
+            ]
+          },
+          "verification_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A verificação aprovada a que a leitura se liga, quando houver."
+          },
+          "flow_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A sua referência, quando enviada na criação."
+          },
+          "subject_type": {
+            "type": "string",
+            "enum": [
+              "person",
+              "company"
+            ]
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Quando a leitura terminou (só em completed)."
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "CreditEngineWebhookEnvelope": {
         "type": "object",
-        "description": "Envelope dos fatos do motor de crédito fora da verificação (credit_desk_case.*, credit_review.*, credit_policy.*, credit_notification.*). Mesma assinatura, headers e escada de retentativas dos eventos de verificação.",
+        "description": "Envelope dos fatos do motor de crédito fora da verificação (credit_desk_case.*, credit_review.*, credit_policy.*, credit_notification.*, open_finance.*). Mesma assinatura, headers e escada de retentativas dos eventos de verificação.",
         "required": [
           "id",
           "schema_version",
@@ -21912,7 +23424,11 @@
               "credit_policy.experiment_paused",
               "credit_policy.experiment_resumed",
               "credit_policy.experiment_ended",
-              "credit_notification.triggered"
+              "credit_notification.triggered",
+              "open_finance.completed",
+              "open_finance.failed",
+              "open_finance.declined",
+              "open_finance.revoked"
             ]
           },
           "livemode": {
@@ -21939,6 +23455,9 @@
               },
               {
                 "$ref": "#/components/schemas/CreditNotificationWebhookData"
+              },
+              {
+                "$ref": "#/components/schemas/OpenFinanceConnectionWebhookData"
               }
             ],
             "discriminator": {
@@ -21948,7 +23467,8 @@
                 "credit_review": "#/components/schemas/CreditReviewWebhookData",
                 "credit_policy_change": "#/components/schemas/CreditPolicyChangeWebhookData",
                 "credit_policy_experiment": "#/components/schemas/CreditPolicyExperimentWebhookData",
-                "credit_notification": "#/components/schemas/CreditNotificationWebhookData"
+                "credit_notification": "#/components/schemas/CreditNotificationWebhookData",
+                "open_finance_connection": "#/components/schemas/OpenFinanceConnectionWebhookData"
               }
             }
           }
@@ -24005,7 +25525,11 @@
               "credit_policy_experiment_ended",
               "credit_desk_case_released",
               "credit_policy_experiment_resumed",
-              "credit_notification_triggered"
+              "credit_notification_triggered",
+              "open_finance_completed",
+              "open_finance_failed",
+              "open_finance_declined",
+              "open_finance_revoked"
             ]
           },
           "verification_id": {
@@ -24726,7 +26250,7 @@
                 },
                 "data": {
                   "type": "object",
-                  "description": "O bloco do módulo, com o formato próprio de cada um. Os módulos com schema publicado (o ramo if/then do item escolhe pelo module): pep_sanctions: ScreeningCheckData; passive_liveness: PassiveLivenessData; credit_decision: CreditDecisionData; income_proof: IncomeProofCheckData; employment_proof: EmploymentProofCheckData; registrato_report: RegistratoReportCheckData; certificate_upload: CertificateUploadCheckData; credit_cadin: CadinReportCheckData; employer_check: EmployerCheckCheckData; company_group: CompanyGroupCheckData; credit_monitoring: CreditMonitoringCheckData; client_credit_source: ClientCreditSourceCheckData; face_token: FaceTokenCheckData; esignature_qualified: EsignatureQualifiedCheckData. Nos outros módulos o bloco é aberto."
+                  "description": "O bloco do módulo, com o formato próprio de cada um. Os módulos com schema publicado (o ramo if/then do item escolhe pelo module): pep_sanctions: ScreeningCheckData; passive_liveness: PassiveLivenessData; credit_decision: CreditDecisionData; income_proof: IncomeProofCheckData; employment_proof: EmploymentProofCheckData; registrato_report: RegistratoReportCheckData; certificate_upload: CertificateUploadCheckData; credit_cadin: CadinReportCheckData; employer_check: EmployerCheckCheckData; company_group: CompanyGroupCheckData; credit_monitoring: CreditMonitoringCheckData; client_credit_source: ClientCreditSourceCheckData; face_token: FaceTokenCheckData; esignature_qualified: EsignatureQualifiedCheckData; open_finance: OpenFinanceCheckData. Nos outros módulos o bloco é aberto."
                 },
                 "completeness": {
                   "type": "string",
@@ -25000,6 +26524,25 @@
                     "properties": {
                       "data": {
                         "$ref": "#/components/schemas/EsignatureQualifiedCheckData"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "module": {
+                        "const": "open_finance"
+                      }
+                    },
+                    "required": [
+                      "module"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/components/schemas/OpenFinanceCheckData"
                       }
                     }
                   }
@@ -26466,6 +28009,18 @@
           }
         }
       },
+      "OpenFinanceCheckData": {
+        "type": "object",
+        "description": "Bloco data do check open_finance: sempre null. O passo do titular acontece DEPOIS da decisão aprovada; a conexão, o indicador e o desfecho saem por GET /v1/open-finance/connections/{id} e pelos eventos open_finance.completed, open_finance.failed, open_finance.declined e open_finance.revoked. Campo novo pode surgir sem subir schema_version: ignore chave desconhecida.",
+        "required": [
+          "open_finance"
+        ],
+        "properties": {
+          "open_finance": {
+            "type": "null"
+          }
+        }
+      },
       "FaceTokenCheckData": {
         "type": "object",
         "description": "Bloco data do check face_token (token de rosto: só prova de vida e selfie, sem documento). face_token é o identificador estável do rosto na sua organização e no ambiente (fct_ mais 26 caracteres): tokens iguais são a mesma pessoa, e o mesmo rosto em outro cliente recebe outro token. O token e returning só saem com a verificação aprovada; em revisão, recusa ou análise em curso vêm null, e null nunca se guarda nem se compara. decision: new = pessoa nova na sua base; returning = a mesma pessoa de novo; inconclusive = comparação na banda de dúvida (a verificação vai a revisão, sem token). Campo novo pode surgir sem subir schema_version: ignore chave desconhecida.",
@@ -27361,6 +28916,12 @@
                     "inquiries_recent_high",
                     "stopped_check",
                     "bureau_recommendation_negative",
+                    "open_finance_loans_past_due",
+                    "open_finance_overdraft",
+                    "open_finance_commitment_high",
+                    "open_finance_cash_flow",
+                    "open_finance_holder_mismatch",
+                    "open_finance_not_shared",
                     "residual_income_below_minimum",
                     "capacity_insufficient",
                     "limit_above_policy",
@@ -27415,6 +28976,7 @@
                   "declared",
                   "presumed",
                   "documented",
+                  "open_finance",
                   null
                 ],
                 "description": "declared = a renda declarada no credit_request; presumed = a renda presumida pelo birô; documented = a renda do documento do titular conferida na fonte oficial (nível A)."
@@ -27487,6 +29049,7 @@
                     "state_tax",
                     "labor_court",
                     "public_registry",
+                    "account_holder_consent",
                     null
                   ]
                 },
@@ -28162,6 +29725,12 @@
                         "inquiries_recent_high",
                         "stopped_check",
                         "bureau_recommendation_negative",
+                        "open_finance_loans_past_due",
+                        "open_finance_overdraft",
+                        "open_finance_commitment_high",
+                        "open_finance_cash_flow",
+                        "open_finance_holder_mismatch",
+                        "open_finance_not_shared",
                         "residual_income_below_minimum",
                         "capacity_insufficient",
                         "limit_above_policy",
@@ -28247,6 +29816,7 @@
                         "state_tax",
                         "labor_court",
                         "public_registry",
+                        "account_holder_consent",
                         null
                       ]
                     },

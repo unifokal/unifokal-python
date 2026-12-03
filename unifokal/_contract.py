@@ -28,6 +28,11 @@ API_ROUTES: dict[str, tuple[str, str, str, bool]] = {
     "get_pix_ownership_check": ("GET", "/pix-ownership-checks/{id}", "secret", False),
     "cancel_pix_ownership_check": ("POST", "/pix-ownership-checks/{id}/cancel", "secret", False),
     "simulate_pix_ownership_payment": ("POST", "/sandbox/pix-ownership-checks/{id}/simulate-payment", "secret", False),
+    # a porta de API do Open Finance (a chave secreta do ambiente; a criacao nao cobra, a leitura cobra uma vez).
+    "create_open_finance_connection": ("POST", "/open-finance/connections", "secret", False),
+    "list_open_finance_connections": ("GET", "/open-finance/connections", "secret", False),
+    "get_open_finance_connection": ("GET", "/open-finance/connections/{id}", "secret", False),
+    "revoke_open_finance_connection": ("DELETE", "/open-finance/connections/{id}", "secret", False),
     "create_bank_account_check": ("POST", "/bank-account-checks", "secret", False),
     "get_bank_account_check": ("GET", "/bank-account-checks/{id}", "secret", False),
     # As contas de destino e o extrato. O cadastro e idempotente
@@ -207,6 +212,14 @@ API_ERROR_CODES = frozenset(
         "bank_account_check_unavailable",
         "bank_account_check_not_found",
         "account_rejected_by_provider",
+        # a porta de API do Open Finance.
+        "invalid_document",
+        "invalid_representative_document",
+        "subject_type_mismatch",
+        "verified_document_missing",
+        "document_mismatch",
+        "open_finance_connection_not_found",
+        "open_finance_connection_busy",
 
         "account_event_ip_not_public",
         "account_under_review",
